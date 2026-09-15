@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Sign in · EMI Assistant{% endblock %}
+{% block content %}
+<div class="authwrap">
+  <div class="card">
+    <div class="auth-logo">💸</div>
+    <h2 style="margin:0 0 4px">Sign in</h2>
+    <p class="sub" style="margin-top:0">Manage reminders, collections and your
+    customers' portal from one place.</p>
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="username"
+             value="{{ email or '' }}" required autofocus>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password"
+             autocomplete="current-password" required>
+      <button class="btn block" type="submit">Sign in</button>
+    </form>
+    <hr class="divider">
+    <p class="sub" style="margin:0">
+      Need an account? <a href="{{ url_for('register') }}">Create one</a> ·
+      Customer? <a href="{{ url_for('portal.login') }}">Use the portal</a>
+    </p>
+    <p class="note" style="margin-bottom:0">Protected by CSRF tokens, login
+    throttling and optional two-factor authentication.</p>
+  </div>
+</div>
+{% endblock %}

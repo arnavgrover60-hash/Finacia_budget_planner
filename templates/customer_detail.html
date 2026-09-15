@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}{{ c.name }} · Customer{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+  <h2 style="margin:0;flex:1">{{ c.name }}
+    <span class="pill {{ risk }}">{{ risk|capitalize }} · {{ score }}/100</span>
+    {% if c.imported_from_tally %}<span class="pill blue">from Tally</span>{% endif %}
+  </h2>
+  <a class="btn secondary small" href="{{ url_for('report_customer_pdf', cid=c.id) }}">⬇ Statement PDF</a>
+  <a class="btn secondary small" href="{{ url_for('customers') }}">← All customers</a>
+</div>
+
+<div class="grid k4">
+  <div class="card"><h3>Pending</h3><div class="big">₹{{ '%.0f'|format(c.pending_amount) }}</div></div>
+  <div class="card"><h3>Overdue</h3><div class="big" style="color:var(--bad)">₹{{ '%.0f'|format(c.overdue_amount) }}</div></div>
+  <div class="card"><h3>Miss next EMI</h3><div class="big">{{ miss }}%</div>
+    <div class="sub">AI probability</div></div>
+  <div class="card"><h3>Best reminder time</h3>
+    <div class="big">{{ '%02d'|format(best_hour) }}:00</div>
+    <div class="sub">learned from replies &amp; payments</div></div>
+</div>
+
+<div class="grid k2" style="margin-top:14px">
+  <div class="card">
+    <h3>Why this risk score?</h3>
+    <ul style="margin:4px 0;padding-left:20px;line-height:1.8">
+      {% for r in reasons %}<li>{{ r }}</li>{% endfor %}
+    </ul>
+    <h3 style="margin-top:14px">Contact</h3>
+    <div class="sub">📱 {{ c.phone or '—' }} &nbsp; ✉️ {{ c.email or '—' }} &nbsp; 🧾 Tally: {{ c.tally_ledger or '—' }}</div>
+  </div>
+
+  <div class="card">
+    <h3>Pay via UPI QR</h3>
+    {% if upi_link %}
+    <img src="{{ url_for('qr_upi', cid=c.id) }}" alt="UPI QR" width="170" height="170"
+         style="border:1px solid var(--line);border-radius:10px">
+    <p class="note">Amount ₹{{ '%.0f'|format(c.pending_amount) }} → {{ current_user.upi_id or 'abcfinance@upi' }}.
+    Scan in any UPI app. Recording payment generates a receipt automatically.</p>
+    {% else %}<p class="sub">Nothing pending — no QR needed. 🎉</p>{% endif %}
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3>EMI schedule</h3>
+  {% for loan in c.loans %}
+    <div class="sub" style="margin:6px 0">
+      Loan #{{ loan.id }} · principal ₹{{ '%.0f'|format(loan.principal) }} @ {{ loan.interest_rate }}% ·
+      EMI ₹{{ '%.0f'|format(loan.emi_amount) }} × {{ loan.tenure_months }} · from {{ loan.start_date }}
+    </div>
+    <table>
+      <tr><th>#</th><th>Due</th><th class="right">Amount</th><th class="right">Paid</th>
+          <th>Status</th><th>Reminders</th><th class="right">Action</th></tr>
+      {% for i in loan.installments|sort(attribute='seq') %}
+      <tr>
+        <td>{{ i.seq }}</td>
+        <td>{{ i.due_date }}</td>
+        <td class="right">₹{{ '%.0f'|format(i.amount) }}</td>
+        <td class="right">₹{{ '%.0f'|format(i.paid_amount) }}</td>
+        <td>
+          {% if i.status == 'paid' %}<span class="pill green">paid</span>
+          {% elif i.status == 'partial' %}<span class="pill yellow">partial</span>
+          {% elif i.is_overdue() %}<span class="pill red">overdue {{ (today - i.due_date).days }}d</span>
+          {% else %}<span class="pill grey">pending</span>{% endif %}
+        </td>
+        <td class="sub">{{ i.reminders|length }} sent</td>
+        <td class="right">
+          {% if i.status != 'paid' %}
+          <form class="inline" method="POST" action="{{ url_for('installment_pay', lid=loan.id, iid=i.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="amount" value="{{ '%.2f'|format(i.amount - i.paid_amount) }}">
+            <input type="hidden" name="method" value="upi_qr">
+            <button class="btn small" title="Record full payment + receipt">✓ Paid</button>
+          </form>
+          <form class="inline" method="POST" action="{{ url_for('installment_remind', lid=loan.id, iid=i.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn small secondary" title="Send SMS + WhatsApp + email now">✉ Remind</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  {% else %}<p class="sub">No loans yet.</p>{% endfor %}
+  {% if c.loans %}
+  <p class="note">Tally ledger sync: {{ 'done' if c.loans[0].tally_synced else 'pending' }}</p>
+  {% endif %}
+</div>
+
+<div class="grid k2" style="margin-top:14px">
+  <div class="card">
+    <h3>Add loan</h3>
+    <form method="POST" action="{{ url_for('loans_add', cid=c.id) }}"
+          style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0 10px;align-items:end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div><label>Principal ₹</label><input name="principal" type="number" min="1" step="0.01" required></div>
+      <div><label>Interest % p.a.</label><input name="interest_rate" type="number" min="0" step="0.1" value="12"></div>
+      <div><label>Tenure (months)</label><input name="tenure_months" type="number" min="1" required></div>
+      <div><label>Start date</label><input name="start_date" type="date" value="{{ today }}"></div>
+      <div><button class="btn" type="submit">Create loan</button></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>Edit customer</h3>
+    <form method="POST" action="{{ url_for('customer_edit', cid=c.id) }}"
+          style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0 10px;align-items:end">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div><label>Name</label><input name="name" value="{{ c.name }}"></div>
+      <div><label>Phone</label><input name="phone" value="{{ c.phone }}"></div>
+      <div><label>Email</label><input name="email" value="{{ c.email }}"></div>
+      <div><label>Tally ledger</label><input name="tally_ledger" value="{{ c.tally_ledger }}"></div>
+      <div><label>Language</label><input name="lang_pref" value="{{ c.notes }}" placeholder="en/hi/kn"></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" type="submit">Save</button>
+      </div>
+    </form>
+    <form class="inline" method="POST" action="{{ url_for('customer_delete', cid=c.id) }}"
+          data-confirm="Delete {{ c.name }} and all loans? This cannot be undone.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn danger small" style="margin-top:8px">Delete customer</button>
+    </form>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <div class="row between">
+    <div>
+      <h3 style="margin-bottom:4px">Customer portal</h3>
+      <div class="sub">Self-service access at <code>/portal</code> — the customer
+      signs in with this e-mail address and a one-time code.</div>
+    </div>
+    <div class="row">
+      <a class="btn small secondary" href="{{ url_for('portal.login') }}"
+         target="_blank" rel="noopener">Open portal ↗</a>
+      <form method="POST" action="{{ url_for('customer_portal_toggle', cid=c.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn small {{ 'danger' if c.portal_enabled else '' }}" type="submit">
+          {{ 'Disable portal access' if c.portal_enabled else 'Enable portal access' }}
+        </button>
+      </form>
+    </div>
+  </div>
+  <div class="note" style="margin-top:8px">
+    {% if not c.email %}
+      Add an e-mail address above before enabling access.
+    {% elif c.portal_enabled %}
+      <span class="pill green">enabled</span>
+      E-mail on file: <b>{{ c.email }}</b>
+      {% if c.portal_last_login %}· last portal sign-in
+        {{ c.portal_last_login.strftime('%d %b %Y, %H:%M') }}{% endif %}
+    {% else %}
+      <span class="pill grey">disabled</span> — the customer cannot sign in until
+      you re-enable access.
+    {% endif %}
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3>Recent reminders to this customer</h3>
+  <table>
+    <tr><th>When</th><th>Channel</th><th>Kind</th><th>Status</th><th>Message</th></tr>
+    {% for r in logs %}
+    <tr>
+      <td class="sub">{{ r.created_at.strftime('%d %b %H:%M') }}</td>
+      <td><span class="pill grey">{{ r.channel }}</span></td>
+      <td>{{ r.kind }}</td>
+      <td><span class="pill {{ 'green' if r.status != 'failed' else 'red' }}">{{ r.status }}</span></td>
+      <td class="sub" style="max-width:420px;white-space:pre-wrap">{{ r.message }}</td>
+    </tr>
+    {% else %}<tr><td colspan="5" class="sub">No reminders sent yet.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

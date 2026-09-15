@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en"
+      data-theme="{{ 'dark' if current_user.is_authenticated and current_user.theme_pref == 'dark' else 'light' }}"
+      data-theme-pref="{{ current_user.theme_pref if current_user.is_authenticated else 'system' }}"
+      data-auth="{{ '1' if current_user.is_authenticated else '0' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}EMI Assistant{% endblock %}</title>
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<meta name="description" content="Smart EMI reminders, collections and customer portal for TallyPrime businesses.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#0f172a">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a1120">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="EMI Assistant">
+<link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+<link rel="icon" href="{{ url_for('static', filename='icons/icon-192.png') }}" sizes="192x192">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+{% if brand.css %}<style nonce="{{ csp_nonce() }}">{{ brand.css|safe }}</style>{% endif %}
+<script nonce="{{ csp_nonce() }}">
+  /* Resolve the theme before first paint to avoid a flash of the wrong mode. */
+  (function () {
+    try {
+      var pref = localStorage.getItem('emi-theme') || document.documentElement.dataset.themePref || 'system';
+      var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.dataset.theme = pref === 'system' ? (dark ? 'dark' : 'light') : pref;
+    } catch (e) {}
+  })();
+</script>
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="{{ url_for('dashboard') if current_user.is_authenticated else url_for('home') }}"
+     style="color:#fff;text-decoration:none">
+    {% if brand.logo_url %}<img class="brandlogo" src="{{ brand.logo_url }}"
+         alt="{{ brand.name }} logo">{% else %}💸{% endif %}
+    {{ brand.name if current_user.is_authenticated else 'EMI Assistant' }}
+    <small>for TallyPrime</small></a>
+
+  <button class="navtoggle" type="button" data-nav-toggle aria-controls="primary-nav"
+          aria-expanded="false" aria-label="Toggle navigation">☰</button>
+
+  <div class="navlinks" id="primary-nav">
+    {% if current_user.is_authenticated %}
+    <nav aria-label="Main">
+      <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint == 'dashboard' }}">{{ t('nav_dashboard') }}</a>
+      <a href="{{ url_for('customers') }}" class="{{ 'active' if request.endpoint in ('customers','customer_detail') }}">{{ t('nav_customers') }}</a>
+      <a href="{{ url_for('tally_import') }}" class="{{ 'active' if request.endpoint == 'tally_import' }}">{{ t('nav_tally') }}</a>
+      <a href="{{ url_for('reminders') }}" class="{{ 'active' if request.endpoint == 'reminders' }}">{{ t('nav_outbox') }}</a>
+      <a href="{{ url_for('tasks') }}" class="{{ 'active' if request.endpoint == 'tasks' }}">{{ t('nav_tasks') }}</a>
+      <a href="{{ url_for('inbound_simulator') }}" class="{{ 'active' if request.endpoint == 'inbound_simulator' }}">{{ t('nav_inbox') }}</a>
+      <a href="{{ url_for('search') }}" class="{{ 'active' if request.endpoint == 'search' }}">{{ t('nav_ai') }}</a>
+      <a href="{{ url_for('reports_page') }}" class="{{ 'active' if request.endpoint == 'reports_page' }}">{{ t('nav_reports') }}</a>
+      <a href="{{ url_for('security_centre') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('security_') }}">🔐 {{ t('nav_security') }}</a>
+      <a href="{{ url_for('settings') }}" class="{{ 'active' if request.endpoint == 'settings' }}">{{ t('nav_settings') }}</a>
+    </nav>
+    <span class="spacer"></span>
+
+    <form class="langform" method="POST" action="{{ url_for('set_language') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <select name="lang" data-lang-select aria-label="{{ t('language') }}">
+        {% for code, native, english in languages %}
+        <option value="{{ code }}" {{ 'selected' if code == lang }}>{{ native }}</option>
+        {% endfor %}
+      </select>
+    </form>
+
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-set="light" aria-pressed="false" title="{{ t('theme_light') }}">☀ <span class="tlabel">{{ t('theme_light') }}</span></button>
+      <button type="button" data-theme-set="dark" aria-pressed="false" title="{{ t('theme_dark') }}">🌙 <span class="tlabel">{{ t('theme_dark') }}</span></button>
+      <button type="button" data-theme-set="system" aria-pressed="false" title="{{ t('theme_auto') }}">🖥 <span class="tlabel">{{ t('theme_auto') }}</span></button>
+    </div>
+
+    <span class="who">{{ current_user.business_name }} · {{ current_user.username }}</span>
+    <form class="inline" method="POST" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn small ghost" type="submit"
+              style="color:#fca5a5;border-color:#7f1d1d;background:transparent">{{ t('sign_out') }}</button>
+    </form>
+    {% else %}
+    <span class="spacer"></span>
+    <form class="langform" method="POST" action="{{ url_for('set_language') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <select name="lang" data-lang-select aria-label="{{ t('language') }}">
+        {% for code, native, english in languages %}
+        <option value="{{ code }}" {{ 'selected' if code == lang }}>{{ native }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-set="light" aria-pressed="false" title="{{ t('theme_light') }}">☀</button>
+      <button type="button" data-theme-set="dark" aria-pressed="false" title="{{ t('theme_dark') }}">🌙</button>
+      <button type="button" data-theme-set="system" aria-pressed="false" title="{{ t('theme_auto') }}">🖥</button>
+    </div>
+    {% endif %}
+  </div>
+</header>
+
+<div class="flash" role="status" aria-live="polite">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}<div class="{{ category }}">{{ message }}</div>{% endfor %}
+  {% endwith %}
+</div>
+
+<div class="wrap">
+{% block content %}{% endblock %}
+</div>
+
+<script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

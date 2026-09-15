@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Create account · EMI Assistant{% endblock %}
+{% block content %}
+<div class="authwrap">
+  <div class="card">
+    <h2 style="margin:0 0 4px">Create your business account</h2>
+    <p class="sub" style="margin-top:0">Passwords must be at least
+    {{ security_config.password_min_length }} characters and mix upper case,
+    lower case and a number.</p>
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="username">Username</label>
+      <input id="username" name="username" minlength="3" maxlength="100"
+             autocomplete="username" value="{{ username or '' }}" required>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="email"
+             value="{{ email or '' }}" required>
+      <label for="new_password">Password</label>
+      <input id="new_password" name="password" type="password"
+             autocomplete="new-password" required
+             minlength="{{ security_config.password_min_length }}">
+      <div class="strength" data-strength-for="new_password" data-score="0">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <div class="strength-label" data-strength-label="new_password"></div>
+      <button class="btn block" type="submit">Create account</button>
+    </form>
+    <hr class="divider">
+    <p class="sub" style="margin:0">Already registered?
+      <a href="{{ url_for('login') }}">Sign in</a></p>
+  </div>
+</div>
+{% endblock %}

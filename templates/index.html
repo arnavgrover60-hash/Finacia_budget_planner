@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Welcome · EMI Assistant{% endblock %}
+{% block content %}
+<div class="grid k2" style="margin-top:40px">
+  <div class="card">
+    <h1 style="margin:0 0 8px">Smart EMI Reminder &amp; Collection Assistant</h1>
+    <p class="sub">Auto-reminders (SMS · WhatsApp · Email) for your TallyPrime
+    receivables, with an AI risk engine and a two-way reply assistant:
+    customers reply <b>“Paid”</b>, <b>“Need 3 more days”</b> or <b>“Call me”</b> —
+    the system does the rest.</p>
+    <div class="chips">
+      <span class="chip">Tally XML import</span><span class="chip">Daily reminder engine</span>
+      <span class="chip">AI risk score</span><span class="chip">Miss probability</span>
+      <span class="chip">Best-time-to-remind</span><span class="chip">NL search</span>
+      <span class="chip">UPI QR</span><span class="chip">PDF / Excel reports</span>
+      <span class="chip">Tally receipt sync</span><span class="chip">Light &amp; dark themes</span>
+      <span class="chip">2FA + audit log</span><span class="chip">Customer portal</span>
+    </div>
+    <a class="btn" href="{{ url_for('register') }}">Create account</a>
+    <a class="btn secondary" href="{{ url_for('login') }}">Sign in</a>
+    <a class="btn ghost" href="{{ url_for('portal.login') }}">Customer portal →</a>
+    <p class="note" style="margin-bottom:0">Installable progressive web app —
+    add it to your home screen from the browser menu.</p>
+  </div>
+  <div class="card">
+    <h3>How it works</h3>
+    <ol style="line-height:1.9; margin:4px 0; padding-left:20px">
+      <li><b>Import</b> customers from TallyPrime (XML gateway or demo seed).</li>
+      <li>The <b>engine</b> checks every day: 7/3/1 days before, on the due date
+          (SMS+WhatsApp), and daily when overdue.</li>
+      <li>Customers <b>reply</b> — payments are recorded with receipts, extension
+          requests hit your approval queue, call-backs become staff tasks.</li>
+      <li>You watch the <b>dashboard</b>: collections, risk, and one-click
+          PDF/Excel reports.</li>
+    </ol>
+    <p class="note">Channels run in simulated mode until you add Twilio / Fast2SMS /
+    MSG91 / SMTP credentials in Settings — perfect for demos.</p>
+  </div>
+</div>
+{% endblock %}

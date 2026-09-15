@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<h2 style="margin:4px 0 14px">Reports 📈</h2>
+
+<div class="grid k2">
+  <div class="card">
+    <h3>This month at a glance</h3>
+    <div style="display:flex;gap:26px;flex-wrap:wrap">
+      <div><div class="sub">Expected</div><div class="big">₹{{ '%.0f'|format(expected) }}</div></div>
+      <div><div class="sub">Collected</div><div class="big" style="color:var(--ok)">₹{{ '%.0f'|format(collected) }}</div></div>
+      <div><div class="sub">Gap</div><div class="big" style="color:var(--bad)">₹{{ '%.0f'|format(expected - collected) }}</div></div>
+    </div>
+    <div class="riskbar" style="margin-top:12px">
+      <span style="width:{{ (collected / expected * 100) if expected else 0 }}%;background:var(--ok)"></span>
+    </div>
+    <div class="chips" style="margin-top:14px">
+      <a class="chip" href="{{ url_for('report_collection_csv') }}">⬇ Excel-ready CSV</a>
+      <a class="chip" href="{{ url_for('report_collection_xlsx') }}">⬇ Excel (.xlsx)</a>
+      <a class="chip" href="{{ url_for('report_overdue_pdf') }}">⬇ Overdue PDF</a>
+    </div>
+    <p class="note">Per-customer statement PDFs are on each customer page.</p>
+  </div>
+
+  <div class="card">
+    <h3>Overdue EMIs ({{ overdue|length }})</h3>
+    <table>
+      <tr><th>Customer</th><th>Due</th><th class="right">Amount</th><th class="right">Days late</th></tr>
+      {% for r in overdue %}
+      <tr><td>{{ r[0] }}</td><td>{{ r[2] }}</td>
+          <td class="right">₹{{ '%.0f'|format(r[3]|float) }}</td>
+          <td class="right"><span class="pill red">{{ r[4] }}d</span></td></tr>
+      {% else %}<tr><td colspan="4" class="sub">No overdue EMIs. 🎉</td></tr>{% endfor %}
+    </table>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3>EMI ledger (first 50 rows)</h3>
+  <table>
+    <tr><th>Customer</th><th>Due date</th><th class="right">Amount</th>
+        <th class="right">Paid</th><th>Status</th><th>Tally ledger</th></tr>
+    {% for r in rows %}
+    <tr><td>{{ r[0] }}</td><td>{{ r[1] }}</td>
+        <td class="right">₹{{ '%.0f'|format(r[2]|float) }}</td>
+        <td class="right">₹{{ '%.0f'|format(r[3]|float) }}</td>
+        <td><span class="pill {{ 'green' if r[4] == 'paid' else ('yellow' if r[4] == 'partial' else 'grey') }}">{{ r[4] }}</span></td>
+        <td class="sub">{{ r[5] or '—' }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

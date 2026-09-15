@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Ask AI{% endblock %}
+{% block content %}
+<h2 style="margin:4px 0 14px">Ask your books anything 💬</h2>
+
+<div class="card">
+  <form method="POST" style="display:flex;gap:10px;align-items:end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div style="flex:1">
+      <label>Natural language query</label>
+      <input name="q" value="{{ q }}" autofocus
+             placeholder='e.g. "Show customers with pending EMI above ₹10,000"'>
+    </div>
+    <button class="btn">Ask</button>
+  </form>
+  <div class="chips">
+    {% for e in examples %}
+    <a class="chip" href="{{ url_for('search', q=e) }}">{{ e }}</a>
+    {% endfor %}
+  </div>
+  {% if expl %}<p class="note">🧠 Understood as: <b>{{ expl }}</b></p>{% endif %}
+</div>
+
+{% if expected %}
+<div class="grid k2" style="margin-top:14px">
+  <div class="card"><h3>Expected collection this month</h3>
+    <div class="big">₹{{ '%.0f'|format(expected[0]) }}</div></div>
+  <div class="card"><h3>Collected so far</h3>
+    <div class="big" style="color:var(--ok)">₹{{ '%.0f'|format(expected[1]) }}</div>
+    <div class="sub">{{ '%.0f'|format((expected[1] / expected[0] * 100) if expected[0] else 0) }}% of expected</div></div>
+</div>
+{% endif %}
+
+{% if miss_rows %}
+<div class="card" style="margin-top:14px">
+  <h3>🔮 Miss-probability ranking</h3>
+  <table>
+    <tr><th>#</th><th>Customer</th><th>Probability of missing next EMI</th><th>Risk</th></tr>
+    {% for c, p in miss_rows %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td><a href="{{ url_for('customer_detail', cid=c.id) }}">{{ c.name }}</a></td>
+      <td>
+        <div class="riskbar {{ 'red' if p >= 60 else ('yellow' if p >= 30 else 'green') }}"
+             style="max-width:280px"><span style="width:{{ p }}%"></span></div>
+        <b>{{ p }}%</b>
+      </td>
+      <td class="sub">{{ c.name.split()[0] }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+{% if rows is not none %}
+<div class="card" style="margin-top:14px">
+  <h3>Results ({{ rows|length }})</h3>
+  <table>
+    <tr><th>Customer</th><th>Phone</th><th class="right">Pending</th>
+        <th class="right">Missed</th><th>Risk</th><th class="right">Miss next</th></tr>
+    {% for r in rows %}
+    <tr>
+      <td><a href="{{ url_for('customer_detail', cid=r.customer.id) }}">{{ r.customer.name }}</a></td>
+      <td class="mono">{{ r.customer.phone or '—' }}</td>
+      <td class="right">₹{{ '%.0f'|format(r.pending) }}</td>
+      <td class="right">{{ r.missed }}</td>
+      <td><span class="pill {{ r.risk }}">{{ r.risk }}</span></td>
+      <td class="right">{{ r.miss }}%</td>
+    </tr>
+    {% else %}<tr><td colspan="6" class="sub">No customers match.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endblock %}

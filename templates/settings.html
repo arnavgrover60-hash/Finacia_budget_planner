@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="row between" style="margin-bottom:14px">
+  <h2 style="margin:0">Settings ⚙️</h2>
+  <a class="btn secondary small" href="{{ url_for('security_centre') }}">🔐 Security centre</a>
+</div>
+
+<div class="grid k2">
+  <div class="card">
+    <h3>Business profile</h3>
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Business name (appears in reminders)</label>
+      <input name="business_name" value="{{ current_user.business_name }}">
+      <label>Owner phone (owner alerts / inbound tests)</label>
+      <input name="owner_phone" value="{{ current_user.owner_phone }}" placeholder="+91…">
+      <label>Owner email (owner alerts)</label>
+      <input name="owner_email" value="{{ current_user.owner_email }}">
+      <label>UPI ID (for payment QR codes)</label>
+      <input name="upi_id" value="{{ current_user.upi_id }}" placeholder="business@upi">
+      <label>Reminder lead days (comma separated)</label>
+      <input name="lead_days" value="{{ current_user.reminder_lead_days }}" placeholder="7,3,1">
+      <label>Preferred send hour (0–23)</label>
+      <input name="send_hour" type="number" min="0" max="23" value="{{ current_user.default_send_hour }}">
+      <button class="btn">Save settings</button>
+    </form>
+  </div>
+
+  <div class="card" id="appearance">
+    <h3>{{ t('appearance') }}</h3>
+    <p class="sub" style="margin-top:0">Pick a theme. <b>Auto</b> follows your
+    device's light/dark setting and switches with it.</p>
+
+    <div class="theme-cards">
+      <button type="button" class="theme-card" data-theme-set="light" aria-pressed="false">
+        <div class="theme-preview tp-light"><div class="tpbar"></div>
+          <div class="tpbody"><span></span><span></span></div></div>☀ Light
+      </button>
+      <button type="button" class="theme-card" data-theme-set="dark" aria-pressed="false">
+        <div class="theme-preview tp-dark"><div class="tpbar"></div>
+          <div class="tpbody"><span></span><span></span></div></div>🌙 Dark
+      </button>
+      <button type="button" class="theme-card" data-theme-set="system" aria-pressed="false">
+        <div class="theme-preview tp-system"><div class="tpbar"></div>
+          <div class="tpbody"><span></span><span></span></div></div>🖥 Auto
+      </button>
+    </div>
+    <p class="note">Active theme: <b data-theme-value>{{ current_user.theme_pref }}</b>
+    · saved to your account and this browser.</p>
+
+    <hr class="divider">
+    <form method="POST" action="{{ url_for('set_theme') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="theme-select">Theme (fallback without JavaScript)</label>
+      <select id="theme-select" name="theme">
+        <option value="light" {{ 'selected' if current_user.theme_pref == 'light' }}>Light</option>
+        <option value="dark" {{ 'selected' if current_user.theme_pref == 'dark' }}>Dark</option>
+        <option value="system" {{ 'selected' if current_user.theme_pref == 'system' }}>Follow system</option>
+      </select>
+      <button class="btn secondary small" type="submit">Save theme</button>
+    </form>
+
+    <hr class="divider">
+    <h3>{{ t('branding') }}</h3>
+    <p class="sub" style="margin-top:0">Your colour and logo appear in this app
+    <b>and</b> on your customers' portal, so it looks like your business rather
+    than a generic tool.</p>
+    <form method="POST" action="{{ url_for('save_branding') }}"
+          enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <label for="brand-color">{{ t('brand_colour') }}</label>
+      <div class="row" style="gap:8px;align-items:center">
+        <input id="brand-color" type="color" name="brand_color"
+               value="{{ brand.color }}"
+               style="width:64px;height:40px;padding:2px;flex:none">
+        <code data-brand-value>{{ brand.color }}</code>
+        {% for hex, label in brand_presets %}
+        <button type="button" class="swatch" data-brand-preset="{{ hex }}"
+                style="--sw:{{ hex }}" title="{{ label }}"
+                aria-label="{{ label }}"></button>
+        {% endfor %}
+      </div>
+
+      <label for="logo">{{ t('logo') }} — PNG, up to 2 MB</label>
+      {% if brand.logo_url %}
+      <div class="row" style="gap:10px;align-items:center">
+        <img class="logo-preview" src="{{ brand.logo_url }}" alt="Current logo">
+        <label class="checkline"><input type="checkbox" name="remove_logo"
+               value="1"> {{ t('remove_logo') }}</label>
+      </div>
+      {% endif %}
+      <input id="logo" type="file" name="logo"
+             accept="image/png,image/jpeg,image/webp">
+
+      <label for="ui-language">{{ t('language') }}</label>
+      <select id="ui-language" name="ui_language">
+        {% for code, native, english in languages %}
+        <option value="{{ code }}" {{ 'selected' if code == lang }}>{{ native }} — {{ english }}</option>
+        {% endfor %}
+      </select>
+
+      <div class="row" style="gap:8px">
+        <button class="btn">{{ t('save') }}</button>
+        <button class="btn secondary" type="submit" name="reset_brand" value="1">Reset colour</button>
+      </div>
+    </form>
+
+    <hr class="divider">
+    <h3>Install as an app</h3>
+    <p class="sub" style="margin-top:0">EMI Assistant is a progressive web app —
+    add it to your home screen for a full-screen, offline-capable shell.</p>
+    <button class="btn secondary small" type="button" data-install hidden>
+      📲 Install app
+    </button>
+    <span class="note">Your browser will offer this when it supports installing.</span>
+  </div>
+</div>
+
+<div class="grid k2" style="margin-top:14px">
+  <div class="card">
+    <h3>Security shortcut</h3>
+    <table>
+      <tr><th>Two-factor auth</th>
+          <td><span class="pill {{ 'green' if current_user.totp_enabled else 'yellow' }}">
+            {{ 'enabled' if current_user.totp_enabled else 'off' }}</span></td></tr>
+      <tr><th>Last sign-in</th>
+          <td>{{ current_user.last_login_at.strftime('%d %b %Y, %H:%M')
+               if current_user.last_login_at else '—' }}</td></tr>
+      <tr><th>Password changed</th>
+          <td>{{ current_user.password_changed_at.strftime('%d %b %Y')
+               if current_user.password_changed_at else '—' }}</td></tr>
+      <tr><th>Customer portal</th>
+          <td><a href="{{ url_for('portal.login') }}" target="_blank" rel="noopener">
+            /portal ↗</a></td></tr>
+    </table>
+    <a class="btn small" href="{{ url_for('security_centre') }}">Open security centre</a>
+  </div>
+
+  <div class="card">
+    <h3>Channel status</h3>
+    <p class="sub">Channels go live automatically when these environment variables
+    exist — no code changes needed. Otherwise everything is <b>simulated</b> (safe
+    for demos, visible in the Outbox).</p>
+    <table>
+      <tr><th>Channel</th><th>Mode</th><th>Env vars to go live</th></tr>
+      <tr><td>SMS</td>
+          <td>{% if env.SMS_PROVIDER %}<span class="pill green">live</span>{% else %}<span class="pill grey">simulated</span>{% endif %}</td>
+          <td class="mono" style="font-size:11.5px">SMS_PROVIDER=twilio|fast2sms|msg91<br>
+              TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER<br>
+              or FAST2SMS_API_KEY / MSG91_AUTH_KEY</td></tr>
+      <tr><td>WhatsApp</td>
+          <td>{% if env.WA_PROVIDER %}<span class="pill green">live</span>{% else %}<span class="pill grey">simulated</span>{% endif %}</td>
+          <td class="mono" style="font-size:11.5px">WA_PROVIDER=meta|twilio<br>
+              META_WA_TOKEN, META_WA_PHONE_ID (or TWILIO_*)</td></tr>
+      <tr><td>Email</td>
+          <td>{% if env.SMTP_HOST %}<span class="pill green">live</span>{% else %}<span class="pill grey">simulated</span>{% endif %}</td>
+          <td class="mono" style="font-size:11.5px">SMTP_HOST, SMTP_PORT, SMTP_USER,<br>
+              SMTP_PASS, SMTP_FROM</td></tr>
+      <tr><td>Portal sign-in code</td>
+          <td>{% if env.SMTP_HOST %}<span class="pill green">live</span>{% else %}<span class="pill grey">demo (shown on screen)</span>{% endif %}</td>
+          <td class="mono" style="font-size:11.5px">same SMTP_* settings — the customer portal<br>
+              e-mails its OTP through nodemailer (needs Node.js)</td></tr>
+      <tr><td>Inbound webhook</td>
+          <td><span class="pill {{ 'green' if chans.sms or chans.whatsapp else 'grey' }}">{{ 'live' if chans.sms or chans.whatsapp else 'demo' }}</span></td>
+          <td class="mono" style="font-size:11.5px">POST /webhook/inbound?token=…<br>(set INBOUND_TOKEN)</td></tr>
+    </table>
+    <h3 style="margin-top:14px">TallyPrime</h3>
+    <p class="sub">Import: XML gateway on <span class="mono">localhost:9000</span>.
+    Receipt sync posts Receipt vouchers back. See the <a href="{{ url_for('tally_import') }}">Tally page</a>.</p>
+  </div>
+</div>
+{% endblock %}

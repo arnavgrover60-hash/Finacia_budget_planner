@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}TallyPrime{% endblock %}
+{% block content %}
+<h2 style="margin:4px 0 14px">TallyPrime integration</h2>
+
+<div class="grid k2">
+  <div class="card">
+    <h3>① Import customers</h3>
+    <p class="sub">TallyPrime must be running with the XML gateway on
+    <span class="mono" style="padding:1px 6px">localhost:9000</span>
+    (F1 → Advanced Configuration → ODBC/XML port = 9000, “Act as Server” = Yes).</p>
+
+    <form method="POST" style="margin-top:8px">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="mode" value="live">
+      <label>Tally XML URL</label>
+      <input name="tally_url" value="http://localhost:9000">
+      <button class="btn" type="submit">🔌 Connect &amp; import ledgers</button>
+    </form>
+
+    <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+    <h3>…or paste Tally XML</h3>
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="mode" value="xml">
+      <label>Export XML (List of Accounts / ledger balances)</label>
+      <textarea name="xml" rows="7" placeholder="<ENVELOPE>…</ENVELOPE>">{{ xml_in }}</textarea>
+      <button class="btn" type="submit">Parse pasted XML</button>
+    </form>
+
+    <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+    <h3>…or load the demo book</h3>
+    <form method="POST"
+          data-confirm="This replaces your current customers with the demo book. Continue?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="mode" value="demo">
+      <button class="btn secondary" type="submit">
+        🎬 Seed demo customers &amp; loans
+      </button>
+      <p class="note">8 customers across green/yellow/red risk bands, with paid,
+      due-today, due-tomorrow and overdue EMIs — perfect for a demo run.</p>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>② Payment sync back to Tally</h3>
+    <p class="sub">Every recorded payment creates a receipt (RCPT-000123 style).
+    On the customer page, tick <b>“push to Tally”</b> — the app posts a
+    <b>Receipt voucher</b> to Tally via XML:</p>
+    <div class="mono" style="font-size:11.5px">&lt;VOUCHER VCHTYPE="Receipt" ACTION="Create"&gt;
+  &lt;DATE&gt;2026-09-13&lt;/DATE&gt;
+  &lt;PARTYLEDGERNAME&gt;ArnavSharma Traders&lt;/PARTYLEDGERNAME&gt;
+  &lt;ALLLEDGERENTRIES.LIST&gt;
+    &lt;LEDGERNAME&gt;Cash&lt;/LEDGERNAME&gt;
+    &lt;AMOUNT&gt;5000.00&lt;/AMOUNT&gt;
+  &lt;/ALLLEDGERENTRIES.LIST&gt;
+&lt;/VOUCHER&gt;</div>
+    <p class="note">Without a running Tally the push fails gracefully and is noted
+    on the receipt — nothing else breaks.</p>
+    <h3 style="margin-top:14px">Environment flags</h3>
+    <div class="chips">
+      <span class="chip {{ '' if env.SMS_PROVIDER else 'off' }}">SMS_PROVIDER</span>
+      <span class="chip {{ '' if env.WA_PROVIDER else 'off' }}">WA_PROVIDER</span>
+      <span class="chip {{ '' if env.SMTP_HOST else 'off' }}">SMTP_HOST</span>
+    </div>
+  </div>
+</div>
+{% endblock %}

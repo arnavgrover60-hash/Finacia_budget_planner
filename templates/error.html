@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:460px;margin:60px auto;text-align:center">
+  <h1 style="font-size:54px;margin:10px 0">{{ code }}</h1>
+  <p class="sub">{{ msg }}</p>
+  <a class="btn" href="{{ url_for('dashboard') if current_user.is_authenticated else url_for('home') }}">
+    {{ 'Back to dashboard' if current_user.is_authenticated else 'Go home' }}</a>
+</div>
+{% endblock %}

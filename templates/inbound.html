@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Reply simulator{% endblock %}
+{% block content %}
+<h2 style="margin:4px 0 14px">Two-way assistant · reply simulator</h2>
+
+<div class="grid k2">
+  <div class="card">
+    <h3>Simulate a customer WhatsApp reply</h3>
+    <p class="sub">This is what a live WhatsApp/SMS webhook would deliver. Pick a
+    customer, type their message, and watch the system act: record payments +
+    receipts, create extension approvals, or open call-back tasks.</p>
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>From (customer phone)</label>
+      <select name="phone">
+        {% for c in customers %}
+        <option value="{{ c.phone }}" {{ 'selected' if c.phone == phone }}>{{ c.name }} — {{ c.phone }}</option>
+        {% endfor %}
+      </select>
+      <label>Message</label>
+      <input name="body" value="{{ body }}" placeholder='e.g. "Paid" / "Need 3 more days" / "Call me"' required>
+      <button class="btn">Send as customer</button>
+    </form>
+    <div class="chips">
+      <button type="button" class="chip" data-set-body="Paid">“Paid”</button>
+      <button type="button" class="chip" data-set-body="Need 3 more days please">“Need 3 more days”</button>
+      <button type="button" class="chip" data-set-body="Please call me">“Call me”</button>
+    </div>
+    <script nonce="{{ csp_nonce() }}">
+      document.querySelectorAll('[data-set-body]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          var field = document.querySelector('input[name="body"]');
+          if (field) { field.value = chip.getAttribute('data-set-body'); field.focus(); }
+        });
+      });
+    </script>
+  </div>
+
+  <div class="card">
+    <h3>What happens automatically</h3>
+    <table>
+      <tr><th>Customer replies</th><th>System action</th></tr>
+      <tr><td><b>“Paid”</b></td><td>Records payment for the next unpaid EMI, generates
+        receipt <span class="mono">RCPT-…</span>, creates a verify task, updates AI signals.</td></tr>
+      <tr><td><b>“Need 3 more days”</b></td><td>Creates an extension request for your
+        approval and alerts you by SMS/email.</td></tr>
+      <tr><td><b>“Call me”</b></td><td>Creates a staff call-back task and notifies the owner.</td></tr>
+      <tr><td><i>anything else</i></td><td>Replies with usage help.</td></tr>
+    </table>
+    {% if reply %}
+    <h3 style="margin-top:14px">Auto-reply sent to customer</h3>
+    <div class="mono">{{ reply }}</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3>Recent simulated inbox</h3>
+  <table>
+    <tr><th>When</th><th>From</th><th>Message</th><th>Parsed</th><th>Reply</th></tr>
+    {% for m in inb %}
+    <tr>
+      <td class="sub">{{ m.created_at.strftime('%d %b %H:%M') }}</td>
+      <td class="mono">{{ m.from_phone }}</td>
+      <td>{{ m.body }}</td>
+      <td><span class="pill {{ {'paid':'green','extension':'yellow','call_me':'blue'}.get(m.parsed_action, 'grey') }}">{{ m.parsed_action }}</span></td>
+      <td class="sub" style="max-width:380px">{{ m.reply_sent }}</td>
+    </tr>
+    {% else %}<tr><td colspan="5" class="sub">No messages yet.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

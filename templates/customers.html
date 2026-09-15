@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Customers{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+  <h2 style="margin:0;flex:1">Customers</h2>
+  <form method="GET" style="display:flex;gap:8px;margin:0">
+    <input name="q" value="{{ q }}" placeholder="Search name / phone…" style="margin:0;width:220px">
+    <button class="btn secondary small" type="submit">Search</button>
+  </form>
+  <a class="btn secondary" href="{{ url_for('tally_import') }}">⬇ Import from Tally</a>
+</div>
+
+<div class="card" style="margin-bottom:14px">
+  <h3>Add customer manually</h3>
+  <form method="POST" action="{{ url_for('customers_add') }}"
+        style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px;align-items:end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div><label>Name *</label><input name="name" required></div>
+    <div><label>Phone</label><input name="phone" placeholder="+91…"></div>
+    <div><label>Email</label><input name="email" type="email"></div>
+    <div><label>Tally ledger</label><input name="tally_ledger"></div>
+    <div><label>Language (en/hi/kn)</label><input name="lang_pref" placeholder="en"></div>
+    <div><button class="btn" type="submit">Add</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <table>
+    <tr><th>Customer</th><th>Phone</th><th class="right">Pending</th>
+        <th class="right">Overdue</th><th>Risk</th><th class="right">Miss next EMI</th><th></th></tr>
+    {% for r in rows %}
+    <tr>
+      <td><a href="{{ url_for('customer_detail', cid=r.c.id) }}"><b>{{ r.c.name }}</b></a>
+          {% if r.c.imported_from_tally %}<span class="pill blue">Tally</span>{% endif %}</td>
+      <td class="mono">{{ r.c.phone or '—' }}</td>
+      <td class="right">₹{{ '%.0f'|format(r.pending) }}</td>
+      <td class="right">{% if r.overdue %}<span class="pill red">₹{{ '%.0f'|format(r.overdue) }}</span>{% else %}—{% endif %}</td>
+      <td><span class="pill {{ r.risk }}">{{ r.risk|capitalize }} {{ r.score }}</span></td>
+      <td class="right">{{ r.miss }}%</td>
+      <td class="right"><a class="btn small secondary" href="{{ url_for('customer_detail', cid=r.c.id) }}">Open</a></td>
+    </tr>
+    {% else %}<tr><td colspan="7" class="sub">No customers yet. Import from Tally or add one above.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

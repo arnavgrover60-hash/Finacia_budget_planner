@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Tasks & approvals{% endblock %}
+{% block content %}
+<h2 style="margin:4px 0 14px">Tasks &amp; approvals</h2>
+
+<div class="grid k2">
+  <div class="card">
+    <h3>⏳ Extension requests</h3>
+    {% for e in exts %}
+    <div style="padding:8px 0;border-bottom:1px solid var(--line)">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
+        <div>
+          <a href="{{ url_for('customer_detail', cid=e.installment.loan.customer.id) }}"><b>{{ e.installment.loan.customer.name }}</b></a>
+          <span class="sub">EMI #{{ e.installment.seq }} (due {{ e.installment.due_date }}) asks +{{ e.days }} day(s)</span>
+        </div>
+        {% if e.status == 'pending' %}
+        <div style="display:flex;gap:6px">
+          <form class="inline" method="POST" action="{{ url_for('extension_decide', eid=e.id, decision='approve') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn small">Approve</button>
+          </form>
+          <form class="inline" method="POST" action="{{ url_for('extension_decide', eid=e.id, decision='deny') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn small danger">Deny</button>
+          </form>
+        </div>
+        {% else %}
+        <span class="pill {{ 'green' if e.status == 'approved' else 'red' }}">{{ e.status }}</span>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}<p class="sub">No extension requests. When a customer replies “Need 3 more days”, it appears here.</p>{% endfor %}
+  </div>
+
+  <div class="card">
+    <h3>➕ Add staff task</h3>
+    <form method="POST" action="{{ url_for('tasks_add') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Task note</label>
+      <input name="note" placeholder="e.g. Call Rahul about the bounced cheque" required>
+      <button class="btn">Add task</button>
+    </form>
+  </div>
+</div>
+
+<div class="grid k2" style="margin-top:14px">
+  <div class="card">
+    <h3>🔔 Open tasks</h3>
+    <table>
+      <tr><th>Created</th><th>Note</th><th>Source</th><th></th></tr>
+      {% for task in open_tasks %}
+      <tr>
+        <td class="sub">{{ task.created_at.strftime('%d %b %H:%M') }}</td>
+        <td>{{ task.note }}</td>
+        <td><span class="pill grey">{{ task.source }}</span></td>
+        <td class="right">
+          <form class="inline" method="POST" action="{{ url_for('task_done', tid=task.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn small secondary">✓ Done</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}<tr><td colspan="4" class="sub">Nothing open.</td></tr>{% endfor %}
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>✅ Recently done</h3>
+    <table>
+      <tr><th>When</th><th>Note</th></tr>
+      {% for task in done_tasks %}
+      <tr><td class="sub">{{ task.created_at.strftime('%d %b') }}</td>
+          <td class="sub">{{ task.note }}</td></tr>
+      {% else %}<tr><td colspan="2" class="sub">Nothing completed yet.</td></tr>{% endfor %}
+    </table>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3>📥 Inbound customer messages</h3>
+  <table>
+    <tr><th>When</th><th>From</th><th>Message</th><th>Parsed</th><th>Auto-reply</th></tr>
+    {% for m in inb %}
+    <tr>
+      <td class="sub">{{ m.created_at.strftime('%d %b %H:%M') }}</td>
+      <td class="mono">{{ m.from_phone }}</td>
+      <td>{{ m.body }}</td>
+      <td><span class="pill {{ {'paid':'green','extension':'yellow','call_me':'blue'}.get(m.parsed_action, 'grey') }}">{{ m.parsed_action }}</span></td>
+      <td class="sub" style="max-width:380px">{{ m.reply_sent }}</td>
+    </tr>
+    {% else %}<tr><td colspan="5" class="sub">No inbound messages yet — try the simulator.</td></tr>{% endfor %}
+  </table>
+  <a class="note" href="{{ url_for('inbound_simulator') }}">Open reply simulator →</a>
+</div>
+{% endblock %}

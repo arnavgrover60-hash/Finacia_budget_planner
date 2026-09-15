@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Outbox{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+  <h2 style="margin:0;flex:1">Reminder outbox</h2>
+  <form method="POST" action="{{ url_for('run_reminders') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn">▶ Run engine now</button>
+  </form>
+</div>
+
+<div class="card">
+  <p class="sub">Newest 200 messages across all channels. Status <b>simulated</b>
+  means demo mode (no provider credentials); add keys in Settings to go live.</p>
+  <table>
+    <tr><th>When</th><th>Customer</th><th>Channel</th><th>Kind</th><th>Status</th><th>Message</th></tr>
+    {% for r in logs %}
+    <tr>
+      <td class="sub">{{ r.created_at.strftime('%d %b %H:%M') }}</td>
+      <td><a href="{{ url_for('customer_detail', cid=r.installment.loan.customer.id) }}">
+        {{ r.installment.loan.customer.name }}</a> <span class="sub">#{{ r.installment.seq }}</span></td>
+      <td><span class="pill grey">{{ r.channel }}</span></td>
+      <td>
+        <span class="pill {{ {'upcoming':'blue','due':'yellow','overdue':'red'}[r.kind] }}">{{ r.kind }}</span>
+      </td>
+      <td><span class="pill {{ 'green' if r.status != 'failed' else 'red' }}">{{ r.status }}</span></td>
+      <td class="sub" style="max-width:520px;white-space:pre-wrap">{{ r.message }}</td>
+    </tr>
+    {% else %}<tr><td colspan="6" class="sub">Nothing sent yet — hit “Run engine now”.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

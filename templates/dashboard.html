@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h2 style="margin:4px 0 14px">
+  Good {{ 'morning' if now.hour < 12 else ('afternoon' if now.hour < 17 else 'evening') }},
+  {{ current_user.username }} 👋
+</h2>
+
+<div class="grid k4">
+  <div class="card"><h3>Due today</h3>
+    <div class="big" style="color:var(--brand)">{{ stats.due_today|length }}</div>
+    <div class="sub">₹{{ '%.0f'|format(due_today_amt) }}</div>
+  </div>
+  <div class="card"><h3>Due tomorrow</h3>
+    <div class="big">{{ stats.due_tomorrow|length }}</div>
+    <div class="sub">₹{{ '%.0f'|format(due_tomorrow_amt) }}</div>
+  </div>
+  <div class="card"><h3>Overdue customers</h3>
+    <div class="big" style="color:var(--bad)">{{ stats.overdue|length }}</div>
+    <div class="sub">₹{{ '%.0f'|format(overdue_amt) }} outstanding</div>
+  </div>
+  <div class="card"><h3>Paid this month</h3>
+    <div class="big" style="color:var(--ok)">{{ stats.paid_this_month|length }}</div>
+    <div class="sub">₹{{ '%.0f'|format(stats.collected) }} collected</div>
+  </div>
+</div>
+
+<div class="grid k4" style="margin-top:14px">
+  <div class="card"><h3>Expected collection (month)</h3>
+    <div class="big">₹{{ '%.0f'|format(stats.expected) }}</div>
+    <div class="sub">{{ '%.0f'|format((stats.collected / stats.expected * 100) if stats.expected else 0) }}% achieved</div>
+  </div>
+  <div class="card"><h3>Total pending</h3>
+    <div class="big">₹{{ '%.0f'|format(stats.pending_amount) }}</div>
+    <div class="sub">{{ stats.active_loans }} active loan(s)</div>
+  </div>
+  <div class="card"><h3>Customers</h3>
+    <div class="big">{{ stats.customers }}</div>
+    <div class="sub">{{ stats.active_loans }} active loan(s)</div>
+  </div>
+  <div class="card"><h3>Channels</h3>
+    <div class="chips" style="margin:4px 0 0">
+      <span class="chip {{ '' if chans.sms else 'off' }}">SMS {{ 'live' if chans.sms else 'sim' }}</span>
+      <span class="chip {{ '' if chans.whatsapp else 'off' }}">WhatsApp {{ 'live' if chans.whatsapp else 'sim' }}</span>
+      <span class="chip {{ '' if chans.email else 'off' }}">Email {{ 'live' if chans.email else 'sim' }}</span>
+    </div>
+    <a class="note" href="{{ url_for('settings') }}">Configure →</a>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <div style="flex:1;min-width:220px">
+      <h3 style="margin-bottom:2px">Reminder engine</h3>
+      <div class="sub">Runs daily at your preferred hour ({{ current_user.default_send_hour }}:00) and a 9 AM catch-up.
+      Lead days: {{ current_user.reminder_lead_days }}.</div>
+    </div>
+    <form method="POST" action="{{ url_for('run_reminders') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn" type="submit">▶ Run reminders now</button>
+    </form>
+    <a class="btn secondary" href="{{ url_for('inbound_simulator') }}">Simulate a customer reply</a>
+  </div>
+</div>
+
+<div class="grid k2" style="margin-top:14px">
+  <div class="card">
+    <h3>Today’s due EMIs</h3>
+    {% if stats.due_today %}
+    <table>
+      <tr><th>Customer</th><th>EMI</th><th class="right">Amount</th><th></th></tr>
+      {% for c, i in stats.due_today %}
+      <tr>
+        <td><a href="{{ url_for('customer_detail', cid=c.id) }}">{{ c.name }}</a></td>
+        <td>#{{ i.seq }}</td>
+        <td class="right">₹{{ '%.0f'|format(i.amount) }}</td>
+        <td class="right"><a class="btn small secondary" href="{{ url_for('customer_detail', cid=c.id) }}">Open</a></td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="sub">No EMIs due today. 🎉</p>{% endif %}
+
+    <h3 style="margin-top:18px">Overdue</h3>
+    {% if stats.overdue %}
+    <table>
+      <tr><th>Customer</th><th>EMI</th><th>Days late</th><th class="right">Amount</th></tr>
+      {% for c, i in stats.overdue[:8] %}
+      <tr>
+        <td><a href="{{ url_for('customer_detail', cid=c.id) }}">{{ c.name }}</a></td>
+        <td>#{{ i.seq }}</td>
+        <td><span class="pill red">{{ (today - i.due_date).days }}d</span></td>
+        <td class="right">₹{{ '%.0f'|format(i.amount - i.paid_amount) }}</td>
+      </tr>
+      {% endfor %}
+      {% if stats.overdue|length > 8 %}<tr><td colspan="4" class="sub">…and {{ stats.overdue|length - 8 }} more</td></tr>{% endif %}
+    </table>
+    {% else %}<p class="sub">Nobody is overdue. 🎉</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h3>🤖 AI risk board (worst first)</h3>
+    {% for r in risk_rows %}
+    <div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <a href="{{ url_for('customer_detail', cid=r.customer.id) }}">{{ r.customer.name }}</a>
+        <span><span class="pill {{ r.label }}">{{ r.label|capitalize }}</span>
+        <b>{{ r.score }}</b><span class="sub">/100 · miss {{ miss(r.customer) }}%</span></span>
+      </div>
+      <div class="riskbar {{ r.label }}"><span style="width:{{ r.score }}%"></span></div>
+      <div class="note">{{ r.reasons|join(' · ') }}</div>
+    </div>
+    {% else %}<p class="sub">No customers yet — import from Tally or seed demo data.</p>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="grid k2" style="margin-top:14px">
+  <div class="card">
+    <h3>🔔 Open tasks</h3>
+    {% for task in tasks %}
+      <div style="margin-bottom:6px">• {{ task.note }}
+        <span class="pill grey">{{ task.source }}</span></div>
+    {% else %}<p class="sub">No open tasks.</p>{% endfor %}
+    <a class="note" href="{{ url_for('tasks') }}">All tasks & approvals →</a>
+  </div>
+
+  <div class="card">
+    <h3>✉️ Sample reminder ({{ lang }})</h3>
+    {% if sample %}<div class="mono">{{ sample }}</div>
+    {% else %}<p class="sub">No EMI is due soon — nothing to preview.</p>{% endif %}
+    <div class="chips">
+      {% for l, n in [('en','English'), ('hi','हिंदी'), ('kn','ಕನ್ನಡ')] %}
+      <a class="chip" href="{{ url_for('dashboard', lang=l) }}">{{ n }}</a>
+      {% endfor %}
+    </div>
+    {% if ext_pending %}
+    <h3 style="margin-top:16px">⏳ Extension approvals</h3>
+      {% for e in ext_pending %}
+      <div class="note">{{ e.installment.loan.customer.name }} · EMI #{{ e.installment.seq }} · {{ e.days }} day(s)</div>
+      {% endfor %}
+      <a class="note" href="{{ url_for('tasks') }}">Review →</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
