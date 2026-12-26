@@ -1,0 +1,183 @@
+{% extends "portal_base.html" %}
+{% block title %}My EMIs · {{ portal_business }}{% endblock %}
+{% block content %}
+<div class="row between" style="margin-bottom:14px">
+  <div>
+    <h2 style="margin:0">Hello, {{ customer.name.split()[0] }} 👋</h2>
+    <div class="sub">Account with {{ portal_business }}</div>
+  </div>
+  <a class="btn secondary small" href="{{ url_for('portal.help_page') }}">Need help?</a>
+</div>
+
+<div class="hero">
+  <div class="label">{{ t('portal_pending') }}</div>
+  <div class="amount">₹{{ '{:,.0f}'.format(total_pending) }}</div>
+  {% if next_emi %}
+    <div>{{ t('portal_next_emi') }} <b>₹{{ '{:,.0f}'.format(next_emi.amount - next_emi.paid_amount) }}</b>
+      due <b>{{ next_emi.due_date.strftime('%d %b %Y') }}</b>
+      ({{ (next_emi.due_date - today).days }} day{{ '' if (next_emi.due_date - today).days == 1 else 's' }}
+      {{ 'left' if (next_emi.due_date - today).days >= 0 else 'ago' }})</div>
+  {% else %}
+    <div>🎉 No pending EMIs — you're all caught up.</div>
+  {% endif %}
+  {% if total_overdue %}
+  <div style="margin-top:8px"><span class="pill red">{{ overdue_count }} EMI(s) overdue ·
+    ₹{{ '{:,.0f}'.format(total_overdue) }}</span></div>
+  {% endif %}
+</div>
+
+{% if next_emi and upi_link %}
+<div class="card" style="margin-top:14px">
+  <div class="row between" style="margin-bottom:8px">
+    <h3 style="margin:0">Pay EMI #{{ next_emi.seq }} now</h3>
+    <span class="pill grey">UPI: {{ upi_id or 'set by your lender' }}</span>
+  </div>
+  <div class="row" style="gap:18px;align-items:flex-start;flex-wrap:wrap">
+    <img class="qr" src="{{ url_for('portal.emi_qr', iid=next_emi.id) }}"
+         width="150" height="150" alt="UPI QR for EMI #{{ next_emi.seq }}">
+    <div style="flex:1;min-width:220px">
+      <div class="sub" style="margin-top:0">Scan this QR in any UPI app, or tap
+        <b>Pay now</b> on your phone. The amount is the unpaid part of this EMI.</div>
+      <div style="font-weight:700;font-size:20px;margin:6px 0">
+        ₹{{ '{:,.0f}'.format(next_emi.amount - next_emi.paid_amount) }}
+        <span class="sub" style="font-weight:400">· due {{ next_emi.due_date.strftime('%d %b %Y') }}</span></div>
+      <div class="row" style="gap:8px;margin-top:8px">
+        <a class="btn small" href="{{ upi_link }}">Pay now (UPI)</a>
+        <span class="note">After paying, tap “I've paid” on this EMI so your lender can verify it.</span>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid k3" style="margin-top:14px">
+  <div class="card"><h3>Pending EMIs</h3>
+    <div class="big">{{ pending|length }}</div>
+    <div class="sub">next 12 shown below</div></div>
+  <div class="card"><h3>{{ t('portal_overdue') }}</h3>
+    <div class="big" style="color:var(--bad)">₹{{ '{:,.0f}'.format(total_overdue) }}</div>
+    <div class="sub">{{ overdue_count }} instalment(s)</div></div>
+  <div class="card"><h3>Active loans</h3>
+    <div class="big">{{ loans|length }}</div>
+    <div class="sub">managed by {{ portal_business }}</div></div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <div class="row between" style="margin-bottom:8px">
+    <h3 style="margin:0">{{ t('portal_schedule') }}</h3>
+    <span class="note">Actions update instantly — your lender verifies payments.</span>
+  </div>
+
+  {% for i in pending %}
+  <div class="emi-card">
+    <div>
+      <div style="font-weight:700">EMI #{{ i.seq }}
+        <span class="sub">· {{ i.loan.tenure_months }}-month loan</span></div>
+      <div class="sub">Due {{ i.due_date.strftime('%d %b %Y') }}
+        {% if i.status == 'partial' %}· partly paid{% endif %}</div>
+    </div>
+    <div style="text-align:right">
+      <div style="font-weight:700">₹{{ '{:,.0f}'.format(i.amount - i.paid_amount) }}</div>
+      {% if i.due_date < today %}
+        <span class="pill red">{{ (today - i.due_date).days }}d late</span>
+      {% elif i.due_date == today %}
+        <span class="pill yellow">due today</span>
+      {% else %}
+        <span class="pill grey">upcoming</span>
+      {% endif %}
+    </div>
+    <div class="row" style="gap:6px;flex-wrap:wrap">
+      {% set cl = claim_by_emi.get(i.id) %}
+      {% if cl and claim_status(cl) == 'pending' %}
+        <span class="pill yellow">payment under verification</span>
+      {% elif cl and claim_status(cl) == 'verified' %}
+        <span class="pill green">payment verified</span>
+      {% else %}
+      <form method="POST" action="{{ url_for('portal.claim_payment', iid=i.id) }}"
+            data-confirm="Confirm that you have already paid ₹{{ '{:,.0f}'.format(i.amount - i.paid_amount) }} for EMI #{{ i.seq }}?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn small" type="submit">{{ t('portal_claim') }}</button>
+      </form>
+      {% endif %}
+      {% set ex = extension_status.get(i.id) %}
+      {% if ex and ex.status == 'pending' %}
+        <span class="pill yellow">extension pending (+{{ ex.days }}d)</span>
+      {% elif ex and ex.status == 'approved' %}
+        <span class="pill green">extension approved (+{{ ex.days }}d)</span>
+      {% else %}
+        {% if ex and ex.status == 'denied' %}<span class="pill red">extension denied</span>{% endif %}
+      <form method="POST" action="{{ url_for('portal.request_extension', iid=i.id) }}"
+            class="row" style="gap:4px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <select name="days" aria-label="Extra days needed"
+                style="margin:0;padding:5px 6px;width:auto">
+          <option value="1">+1 day</option>
+          <option value="3" selected>+3 days</option>
+          <option value="7">+7 days</option>
+          <option value="15">+15 days</option>
+        </select>
+        <button class="btn small secondary" type="submit">{{ t('portal_extension') }}</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <p class="sub">Nothing unpaid. 🎉</p>
+  {% endfor %}
+</div>
+
+<div class="grid k2" style="margin-top:14px">
+  <div class="card">
+    <div class="row between" style="margin-bottom:8px">
+      <h3 style="margin:0">My loans</h3>
+      <a class="btn secondary small" href="{{ url_for('portal.statement_pdf') }}">Statement (PDF)</a>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <tr><th>Loan</th><th>Started</th><th class="right">EMI</th>
+            <th class="right">Tenure</th><th class="right">Outstanding</th></tr>
+        {% for loan in loans %}
+        <tr>
+          <td>#{{ loan.id }}</td>
+          <td>{{ loan.start_date }}</td>
+          <td class="right">₹{{ '{:,.0f}'.format(loan.emi_amount) }}</td>
+          <td class="right">{{ loan.tenure_months }} mo</td>
+          <td class="right">₹{{ '{:,.0f}'.format(loan.outstanding) }}</td>
+        </tr>
+        {% else %}<tr><td colspan="5" class="sub">No loans on record.</td></tr>{% endfor %}
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row between" style="margin-bottom:8px">
+      <h3 style="margin:0">Recent receipts</h3>
+      <a class="note" href="{{ url_for('portal.payments') }}">All {{ receipt_count }} receipt(s) →</a>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <tr><th>Receipt</th><th>Date</th><th class="right">Amount</th></tr>
+        {% for r in recent_payments %}
+        <tr>
+          <td class="mono" style="padding:4px 6px"><a href="{{ url_for('portal.receipt', rid=r.id) }}">{{ r.number }}</a></td>
+          <td>{{ r.created_at.strftime('%d %b %Y') }}</td>
+          <td class="right">₹{{ '{:,.0f}'.format(r.amount) }}</td>
+        </tr>
+        {% else %}<tr><td colspan="3" class="sub">No payments recorded yet.</td></tr>{% endfor %}
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3>🔐 Your account security</h3>
+  <p class="sub" style="margin-top:0">This portal is protected with one-time codes,
+  rate limiting and an audit trail. Your lender never asks for your code.</p>
+  <div class="row">
+    <span class="pill {{ 'green' if customer.portal_last_login else 'grey' }}">
+      Last portal sign-in: {{ customer.portal_last_login.strftime('%d %b %Y, %H:%M')
+      if customer.portal_last_login else 'first visit' }}</span>
+    <a class="note" href="{{ url_for('portal.profile') }}">Profile &amp; privacy →</a>
+  </div>
+</div>
+{% endblock %}

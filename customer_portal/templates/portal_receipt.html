@@ -1,0 +1,29 @@
+{% extends "portal_base.html" %}
+{% block title %}Receipt {{ receipt.number }} · {{ portal_business }}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px;margin:0 auto">
+  <div class="row between">
+    <div>
+      <div class="sub">{{ portal_business }}</div>
+      <h2 style="margin:0">Payment receipt</h2>
+    </div>
+    <span class="pill green">Paid</span>
+  </div>
+  <hr class="divider">
+  <table>
+    <tr><th>Receipt number</th><td class="mono">{{ receipt.number }}</td></tr>
+    <tr><th>Date</th><td>{{ receipt.created_at.strftime('%d %b %Y, %H:%M') }}</td></tr>
+    <tr><th>Customer</th><td>{{ customer.name }}</td></tr>
+    <tr><th>EMI</th><td>#{{ receipt.payment.installment.seq }} · due
+      {{ receipt.payment.installment.due_date.strftime('%d %b %Y') }}</td></tr>
+    <tr><th>Method</th><td>{{ {'upi_qr': 'UPI', 'manual': 'Office record', 'simulated': 'Simulated'}.get(receipt.payment.method, receipt.payment.method) }}</td></tr>
+    <tr><th>Amount paid</th><td><b>₹{{ '{:,.2f}'.format(receipt.amount) }}</b></td></tr>
+  </table>
+  {% if receipt.tally_pushed %}
+  <p class="note">This receipt is also posted in the lender's TallyPrime books.</p>
+  {% endif %}
+  <p class="note">To save a copy, use your browser's Print option and choose
+  “Save as PDF”.</p>
+  <a class="btn secondary small" href="{{ url_for('portal.payments') }}">← Back to payments</a>
+</div>
+{% endblock %}

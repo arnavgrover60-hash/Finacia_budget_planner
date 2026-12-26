@@ -1,0 +1,56 @@
+{% extends "portal_base.html" %}
+{% block title %}Help · Customer Portal{% endblock %}
+{% block content %}
+<h2 style="margin:4px 0 14px">Help &amp; FAQ</h2>
+
+<div class="grid k2">
+  <div class="card">
+    <h3>Payments</h3>
+    <p class="sub"><b>How do I pay?</b><br>
+    Pay your EMI by UPI or bank transfer using the details your lender shared.
+    After paying, tap <b>“I've paid”</b> on the EMI — your lender verifies it and
+    your receipt appears under “Recent receipts”.</p>
+    <p class="sub"><b>Why is a payment “pending verification”?</b><br>
+    Portal claims are verified against the lender's bank/Tally records before the
+    EMI is marked paid, so nobody can mark an unpaid EMI as settled.</p>
+    <p class="sub"><b>Where is my receipt?</b><br>
+    Receipts are issued by the lender once the payment is confirmed.</p>
+  </div>
+
+  <div class="card">
+    <h3>Dates &amp; extensions</h3>
+    <p class="sub"><b>I need a few more days.</b><br>
+    Use <b>“Ask more time”</b> on the EMI you're paying. Your request goes to the
+    lender for approval — the due date changes only after approval.</p>
+    <p class="sub"><b>Will I be charged a late fee?</b><br>
+    Late fees (if any) are set by your lender, not this portal. Ask them directly.</p>
+    <p class="sub"><b>Can I change my EMI date?</b><br>
+    Contact {{ portal_business }} — schedule changes are made by the lender.</p>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3>🔐 Security</h3>
+  <ul class="sub" style="line-height:1.9;padding-left:18px;margin:0">
+    <li><b>Never share your verification code.</b> {{ portal_business }} will
+        never ask for it by phone, e-mail or chat.</li>
+    <li>Codes expire after 10 minutes and after 5 wrong attempts.</li>
+    <li>Sign-in attempts are rate limited; repeated failures temporarily block
+        the address.</li>
+    <li>The portal only shows your own account — request access only for your
+        own registered e-mail address.</li>
+    <li>On a shared device, use <b>Sign out</b> when you're done.</li>
+  </ul>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3>Contact your lender</h3>
+  {% set owner = customer.owner %}
+  <div class="row">
+    {% if owner.owner_phone %}<span class="chip">📞 {{ owner.owner_phone }}</span>{% endif %}
+    {% if owner.owner_email %}<span class="chip">✉️ {{ owner.owner_email }}</span>{% endif %}
+    {% if owner.upi_id %}<span class="chip">UPI: {{ owner.upi_id }}</span>{% endif %}
+  </div>
+  <p class="note">Quoting your EMI number (e.g. EMI #4) helps them help you faster.</p>
+</div>
+{% endblock %}

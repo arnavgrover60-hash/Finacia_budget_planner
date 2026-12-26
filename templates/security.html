@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% block title %}Security centre{% endblock %}
+{% block content %}
+<div class="row between" style="margin-bottom:14px">
+  <div>
+    <h2 style="margin:0">🔐 Security centre</h2>
+    <div class="sub">Protect your account, review activity and control sessions.</div>
+  </div>
+  <a class="btn secondary small" href="{{ url_for('settings') }}">Business settings</a>
+</div>
+
+{% if backup_codes %}
+<div class="card" style="border-color:var(--warn);margin-bottom:14px">
+  <h3>Save your backup codes now</h3>
+  <p class="sub" style="margin-top:0">Each code works once if you lose your
+  authenticator. They will not be shown again.</p>
+  <div class="backup-codes">
+    {% for code in backup_codes %}<code>{{ code }}</code>{% endfor %}
+  </div>
+  <button class="btn small secondary" type="button"
+          data-copy="{{ backup_codes|join(' ') }}">Copy all codes</button>
+</div>
+{% endif %}
+
+<div class="grid k4">
+  <div class="card">
+    <h3>Password</h3>
+    <div class="big" style="font-size:22px">
+      {% if current_user.password_changed_at %}
+        {{ ((today - current_user.password_changed_at.date()).days) }} days old
+      {% else %}Not rotated{% endif %}
+    </div>
+    <div class="sub">Minimum {{ cfg.password_min_length }} characters</div>
+  </div>
+  <div class="card">
+    <h3>Two-factor</h3>
+    <div class="big" style="font-size:22px;color:{{ 'var(--ok)' if current_user.totp_enabled else 'var(--warn)' }}">
+      {{ 'On' if current_user.totp_enabled else 'Off' }}
+    </div>
+    <div class="sub">
+      {% if current_user.totp_enabled %}{{ backup_left }} backup code(s) left
+      {% else %}Authenticator app (TOTP){% endif %}
+    </div>
+  </div>
+  <div class="card">
+    <h3>Session</h3>
+    <div class="big" style="font-size:22px">{{ cfg.session_minutes }} min</div>
+    <div class="sub">Automatic sign-out after inactivity</div>
+  </div>
+  <div class="card">
+    <h3>Login throttling</h3>
+    <div class="big" style="font-size:22px">{{ cfg.lockout_threshold }} tries</div>
+    <div class="sub">Then locked for {{ cfg.lockout_minutes }} minutes</div>
+  </div>
+</div>
+
+<div class="grid k2" style="margin-top:14px">
+  <!-- ------------------------------------------------------- password -->
+  <div class="card" id="password">
+    <h3>Change password</h3>
+    <p class="sub" style="margin-top:0">Changing your password signs out every
+    other device automatically.</p>
+    <form method="POST" action="{{ url_for('security_password') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="current_password">Current password</label>
+      <input id="current_password" name="current_password" type="password"
+             autocomplete="current-password" required>
+      <label for="new_password">New password</label>
+      <input id="new_password" name="new_password" type="password"
+             autocomplete="new-password" required
+             minlength="{{ cfg.password_min_length }}">
+      <div class="strength" data-strength-for="new_password" data-score="0">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <div class="strength-label" data-strength-label="new_password"></div>
+      <label for="confirm_password">Confirm new password</label>
+      <input id="confirm_password" name="confirm_password" type="password"
+             autocomplete="new-password" required>
+      <button class="btn" type="submit">Update password</button>
+    </form>
+    <p class="note" style="margin-bottom:0">
+      Stored as a salted pbkdf2:sha256 hash · never logged · never e-mailed.
+    </p>
+  </div>
+
+  <!-- ------------------------------------------------------ two factor -->
+  <div class="card" id="two-factor">
+    <h3>Two-factor authentication</h3>
+    {% if current_user.totp_enabled %}
+      <p class="sub" style="margin-top:0">
+        <span class="pill green">enabled</span>
+        {% if current_user.totp_enabled_at %}
+          since {{ current_user.totp_enabled_at.strftime('%d %b %Y') }}
+        {% endif %}
+        · {{ backup_left }} backup code(s) remaining
+      </p>
+      <p class="sub">Signing in now needs your password <b>and</b> a 6-digit
+      code from your authenticator app.</p>
+
+      <hr class="divider">
+      <h3>Regenerate backup codes</h3>
+      <form method="POST" action="{{ url_for('security_2fa_backup_codes') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="regen_password">Password</label>
+        <input id="regen_password" name="password" type="password"
+               autocomplete="current-password" required>
+        <label for="regen_code">Authenticator code</label>
+        <input id="regen_code" name="code" inputmode="numeric" pattern="[0-9]{6}"
+               maxlength="6" autocomplete="one-time-code" required
+               placeholder="123456">
+        <button class="btn secondary" type="submit">Generate new codes</button>
+      </form>
+
+      <hr class="divider">
+      <details>
+        <summary class="sub" style="cursor:pointer;color:var(--bad)">
+          Turn off two-factor authentication</summary>
+        <form method="POST" action="{{ url_for('security_2fa_disable') }}"
+              style="margin-top:10px">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="disable_password">Password</label>
+          <input id="disable_password" name="password" type="password"
+                 autocomplete="current-password" required>
+          <label for="disable_code">Authenticator code</label>
+          <input id="disable_code" name="code" inputmode="numeric"
+                 pattern="[0-9]{6}" maxlength="6" required placeholder="123456">
+          <button class="btn danger" type="submit">Turn off 2FA</button>
+        </form>
+      </details>
+
+    {% elif setup_secret %}
+      <p class="sub" style="margin-top:0">Scan this with Google Authenticator,
+      Authy, 1Password or any TOTP app — then confirm a code below.</p>
+      <div class="row" style="align-items:flex-start">
+        <img class="qr" src="{{ url_for('security_2fa_qr') }}" width="170"
+             height="170" alt="QR code for authenticator setup">
+        <div class="grow">
+          <div class="note">Can't scan? Enter this key manually:</div>
+          <div class="secret-box" style="margin:6px 0">
+            <span>{{ setup_secret }}</span>
+            <button class="btn small secondary" type="button"
+                    data-copy="{{ setup_secret }}">Copy</button>
+          </div>
+          <form method="POST" action="{{ url_for('security_2fa_confirm') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="setup_code">Enter the 6-digit code shown in your app</label>
+            <input id="setup_code" name="code" inputmode="numeric"
+                   pattern="[0-9]{6}" maxlength="6" required autofocus
+                   placeholder="123456">
+            <button class="btn" type="submit">Enable 2FA</button>
+          </form>
+        </div>
+      </div>
+    {% else %}
+      <p class="sub" style="margin-top:0">Add a second step to sign-in: your
+      password plus a rotating code from your phone. Strongly recommended for
+      accounts that can see customer financial data.</p>
+      <ul class="sub" style="line-height:1.8;padding-left:18px">
+        <li>Works with any TOTP authenticator app.</li>
+        <li>10 one-time backup codes are issued when you enable it.</li>
+        <li>Codes are checked with a ±30 s window — no network needed.</li>
+      </ul>
+      <form method="POST" action="{{ url_for('security_2fa_start') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn" type="submit">Set up two-factor auth</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid k2" style="margin-top:14px">
+  <!-- -------------------------------------------------------- sessions -->
+  <div class="card" id="sessions">
+    <h3>Active sessions</h3>
+    <table>
+      <tr><th>This device</th><td>{{ current_user.last_login_ip or '—' }}</td></tr>
+      <tr><th>Last sign-in</th>
+          <td>{{ current_user.last_login_at.strftime('%d %b %Y, %H:%M')
+               if current_user.last_login_at else '—' }}</td></tr>
+      <tr><th>Session length</th><td>{{ cfg.session_minutes }} minutes</td></tr>
+    </table>
+    <form method="POST" action="{{ url_for('security_revoke_sessions') }}"
+          data-confirm="Sign out every other device using this account?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn danger" type="submit">Sign out all other devices</button>
+    </form>
+    <p class="note" style="margin-bottom:0">Useful after using a shared computer
+    or if you suspect someone else has your password.</p>
+  </div>
+
+  <!-- ------------------------------------------------------- hardening -->
+  <div class="card">
+    <h3>Protection status</h3>
+    <div class="health"><span class="dot ok"></span>
+      <div><b>CSRF protection</b><div class="note">Every state-changing form is token-checked.</div></div></div>
+    <div class="health"><span class="dot ok"></span>
+      <div><b>Security headers</b><div class="note">CSP with per-request nonce, frame-deny, no-sniff, HSTS.</div></div></div>
+    <div class="health"><span class="dot ok"></span>
+      <div><b>Login throttling</b>
+        <div class="note">{{ cfg.lockout_threshold }} failures → {{ cfg.lockout_minutes }}-minute lockout.</div></div></div>
+    <div class="health"><span class="dot ok"></span>
+      <div><b>HttpOnly · SameSite session cookie</b>
+        <div class="note">Session invalidation supported via “sign out everywhere”.</div></div></div>
+    <div class="health"><span class="dot {{ 'ok' if current_user.totp_enabled else 'warn' }}"></span>
+      <div><b>Two-factor authentication</b>
+        <div class="note">{{ 'Enabled — excellent.' if current_user.totp_enabled
+          else 'Off — turn it on above for the biggest single improvement.' }}</div></div></div>
+    <div class="health"><span class="dot {{ 'ok' if current_user.password_changed_at else 'warn' }}"></span>
+      <div><b>Password rotation</b>
+        <div class="note">{{ 'Tracked since ' ~ current_user.password_changed_at.strftime('%d %b %Y')
+          if current_user.password_changed_at else 'No rotation date on file yet.' }}</div></div></div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <div class="row between" style="margin-bottom:8px">
+    <h3 style="margin:0">Recent security activity</h3>
+    <span class="note">Last {{ events|length }} event(s) on this account</span>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <tr><th>When</th><th>Event</th><th>Detail</th><th>IP</th></tr>
+      {% for e in events %}
+      <tr>
+        <td class="sub">{{ e.created_at.strftime('%d %b %H:%M') }}</td>
+        <td><span class="pill {{ 'green' if e.event in ('login_ok','2fa_enabled','password_changed','sessions_revoked','portal_login')
+                                 else ('red' if 'fail' in e.event or 'locked' in e.event or 'blocked' in e.event
+                                 else 'grey') }}">{{ e.event }}</span></td>
+        <td class="sub">{{ e.detail }}</td>
+        <td class="mono" style="font-size:11.5px;background:transparent;color:var(--muted);padding:8px 4px">{{ e.ip or '—' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="sub">No security events recorded yet.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+{% endblock %}

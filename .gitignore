@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Local data / secrets
+instance/*.db
+instance/branding/
+.env
+.env.*
+
+# Local preview / tool artifacts
+.freebuff/
+.idea/
+.DS_Store
+.vscode/

@@ -1,0 +1,86 @@
+{% extends "portal_base.html" %}
+{% block title %}Profile · Customer Portal{% endblock %}
+{% block content %}
+<h2 style="margin:4px 0 14px">My profile</h2>
+
+<div class="grid k2">
+  <div class="card">
+    <h3>Contact details on file</h3>
+    <table>
+      <tr><th>Name</th><td>{{ customer.name }}</td></tr>
+      <tr><th>E-mail (sign-in)</th><td class="mono">{{ customer.email or '—' }}</td></tr>
+      <tr><th>Mobile</th><td class="mono">{{ customer.phone or '—' }}</td></tr>
+      <tr><th>Lender</th><td>{{ portal_business }}</td></tr>
+      <tr><th>Portal access</th>
+          <td><span class="pill {{ 'green' if customer.portal_enabled else 'red' }}">
+            {{ 'enabled' if customer.portal_enabled else 'disabled' }}</span></td></tr>
+      <tr><th>Last sign-in</th>
+          <td>{{ customer.portal_last_login.strftime('%d %b %Y, %H:%M')
+               if customer.portal_last_login else '—' }}</td></tr>
+    </table>
+    <p class="note">Need to change a detail? Contact {{ portal_business }} —
+    updates are verified by your lender before they take effect.</p>
+  </div>
+
+  <div class="card">
+    <h3>Appearance</h3>
+    <p class="sub" style="margin-top:0">Choose how the portal looks. “Auto” follows
+    your device's light / dark setting.</p>
+    <div class="theme-cards">
+      <button type="button" class="theme-card" data-theme-set="light" aria-pressed="false">
+        <div class="theme-preview tp-light"><div class="tpbar"></div>
+          <div class="tpbody"><span></span><span></span></div></div>Light
+      </button>
+      <button type="button" class="theme-card" data-theme-set="dark" aria-pressed="false">
+        <div class="theme-preview tp-dark"><div class="tpbar"></div>
+          <div class="tpbody"><span></span><span></span></div></div>Dark
+      </button>
+      <button type="button" class="theme-card" data-theme-set="system" aria-pressed="false">
+        <div class="theme-preview tp-system"><div class="tpbar"></div>
+          <div class="tpbody"><span></span><span></span></div></div>Auto
+      </button>
+    </div>
+
+    <hr class="divider">
+    <h3>Privacy</h3>
+    <ul class="sub" style="line-height:1.8;padding-left:18px;margin:0">
+      <li>Only you and {{ portal_business }} can see this account.</li>
+      <li>Sign-in codes expire in 10 minutes and allow 5 attempts.</li>
+      <li>Every portal sign-in is recorded for your lender's audit trail.</li>
+      <li>Sign out on shared devices — sessions also expire automatically.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3 style="margin-top:0">Request a detail change</h3>
+  <p class="sub" style="margin-top:0">Send a change request to {{ portal_business }}.
+  The new detail takes effect only after your lender verifies it.</p>
+  <form method="POST" action="{{ url_for('portal.request_change') }}"
+        class="row" style="gap:8px;flex-wrap:wrap">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <select name="field" aria-label="Detail to change"
+            style="width:auto;margin:0;padding:6px 8px">
+      <option value="phone">Mobile number</option>
+      <option value="email">E-mail address</option>
+      <option value="name">Name</option>
+    </select>
+    <input name="value" required maxlength="120" placeholder="New value"
+           aria-label="New value" style="width:auto;margin:0;flex:1;min-width:180px">
+    <button class="btn small" type="submit">Send request</button>
+  </form>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <div class="row between">
+    <div>
+      <h3 style="margin:0">Session</h3>
+      <div class="sub">Signed in as {{ customer.name }} · {{ customer.email }}</div>
+    </div>
+    <form method="POST" action="{{ url_for('portal.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn danger" type="submit">Sign out</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

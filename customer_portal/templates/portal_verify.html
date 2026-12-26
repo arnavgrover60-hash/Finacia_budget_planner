@@ -1,0 +1,33 @@
+{% extends "portal_base.html" %}
+{% block title %}Verify · Customer Portal{% endblock %}
+{% block content %}
+<div class="authwrap" style="margin-top:18px">
+  <div class="card">
+    <h2 style="margin:0 0 6px">{{ t('portal_code') }}</h2>
+    <p class="sub" style="margin-top:0">We sent a 6-digit code to <b>{{ masked }}</b>.
+    It expires in 10 minutes.</p>
+
+    {% if demo and demo_otp %}
+    <div class="secret-box" style="margin-bottom:12px">
+      <span>Demo mode code:</span>
+      <b style="font-size:18px;letter-spacing:.25em">{{ demo_otp }}</b>
+    </div>
+    {% endif %}
+
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="otp">{{ t('portal_code') }}</label>
+      <input id="otp" name="otp" inputmode="numeric" pattern="[0-9]{6}"
+             maxlength="6" autocomplete="one-time-code" required autofocus
+             style="letter-spacing:.4em;font-size:20px;text-align:center"
+             placeholder="••••••">
+      <button class="btn block" type="submit">{{ t('portal_verify') }}</button>
+    </form>
+
+    <p class="note" style="margin-bottom:0">
+      Wrong address or code expired?
+      <a href="{{ url_for('portal.login') }}">Start again</a>.
+    </p>
+  </div>
+</div>
+{% endblock %}

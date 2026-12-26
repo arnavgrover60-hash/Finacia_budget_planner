@@ -1,0 +1,43 @@
+# Fly.io app configuration for the EMI assistant.
+# https://fly.io/docs/reference/configuration/
+#
+# Primary region closest to the user; add more with `fly regions add`.
+primary_region = "bom"   # Mumbai
+
+app = "emi-assistant"
+
+[build]
+  # Built from the Dockerfile in this repo (Python + Node).
+
+[env]
+  PORT = "8080"
+  # SQLite lives on the persistent volume mounted at /data.
+  DATABASE_URL = "sqlite:////data/database.db"
+  # Serve without stack traces in responses.
+  FLASK_DEBUG = "0"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 50
+    hard_limit = 100
+
+[[http_service.checks]]
+  interval = "30s"
+  timeout = "5s"
+  grace_period = "20s"
+  method = "GET"
+  path = "/login"
+
+# Persistent disk for instance/database.db.
+# Created on first deploy: `fly volumes create data --region bom --size 1`
+[[mounts]]
+  source = "data"
+  destination = "/data"
+  initial_size = "1GB"

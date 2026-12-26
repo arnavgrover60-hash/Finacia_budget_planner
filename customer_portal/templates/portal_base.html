@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-theme-pref="system"
+      data-auth="{{ '1' if portal_customer else '0' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}Customer Portal{% endblock %}</title>
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<meta name="description" content="View your EMI schedule, payment status and raise requests with your lender.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#0f172a">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a1120">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EMI Portal">
+<link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+<link rel="icon" href="{{ url_for('static', filename='icons/icon-192.png') }}" sizes="192x192">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+{% if brand.css %}<style nonce="{{ csp_nonce() }}">{{ brand.css|safe }}</style>{% endif %}
+<script nonce="{{ csp_nonce() }}">
+  (function () {
+    try {
+      var pref = localStorage.getItem('emi-theme') || 'system';
+      var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.dataset.theme = pref === 'system' ? (dark ? 'dark' : 'light') : pref;
+    } catch (e) {}
+  })();
+</script>
+</head>
+<body class="portal">
+<header class="portalbar">
+  <a class="logo" style="color:#fff;text-decoration:none"
+     href="{{ url_for('portal.dashboard') if portal_customer else url_for('portal.login') }}">
+    {% if brand.logo_url %}<img class="brandlogo" src="{{ brand.logo_url }}"
+         alt="{{ portal_business }} logo">{% else %}💸{% endif %}
+    {{ portal_business }}
+    <small style="color:#94a3b8;font-weight:500">· {{ t('portal_tagline') }}</small>
+  </a>
+  <nav aria-label="Portal">
+    {% if portal_customer %}
+    <a href="{{ url_for('portal.dashboard') }}" class="{{ 'active' if request.endpoint == 'portal.dashboard' }}">{{ t('portal_my_emis') }}</a>
+    <a href="{{ url_for('portal.payments') }}" class="{{ 'active' if request.endpoint in ('portal.payments', 'portal.receipt') }}">Payments</a>
+    <a href="{{ url_for('portal.profile') }}" class="{{ 'active' if request.endpoint == 'portal.profile' }}">{{ t('portal_profile') }}</a>
+    <a href="{{ url_for('portal.help_page') }}" class="{{ 'active' if request.endpoint == 'portal.help_page' }}">{{ t('portal_help') }}</a>
+    {% endif %}
+    <form class="langform" method="POST" action="{{ url_for('portal.set_language') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <select name="lang" data-lang-select aria-label="{{ t('language') }}">
+        {% for code, native, english in languages %}
+        <option value="{{ code }}" {{ 'selected' if code == lang }}>{{ native }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-set="light" aria-pressed="false" title="{{ t('theme_light') }}">☀</button>
+      <button type="button" data-theme-set="dark" aria-pressed="false" title="{{ t('theme_dark') }}">🌙</button>
+      <button type="button" data-theme-set="system" aria-pressed="false" title="{{ t('theme_auto') }}">🖥</button>
+    </div>
+    {% if portal_customer %}
+    <form class="inline" method="POST" action="{{ url_for('portal.logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn small"
+              style="background:transparent;border:1px solid #7f1d1d;color:#fca5a5">{{ t('sign_out') }}</button>
+    </form>
+    {% endif %}
+  </nav>
+</header>
+
+<div class="flash" role="status" aria-live="polite">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}<div class="{{ category }}">{{ message }}</div>{% endfor %}
+  {% endwith %}
+</div>
+
+<main class="portal-wrap">
+{% block content %}{% endblock %}
+</main>
+
+<footer class="portal-wrap note" style="padding-bottom:34px">
+  <hr class="divider">
+  {{ t('portal_privacy') }}
+</footer>
+
+<script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

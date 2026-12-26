@@ -206,6 +206,25 @@ class Receipt(db.Model):
 # Reminder log (also powers the AI "best time to remind")
 # ---------------------------------------------------------------------------
 
+class PaymentClaim(db.Model):
+    """A customer says an EMI is paid from the portal; the lender verifies it."""
+    __tablename__ = "payment_claims"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    customer_id = db.Column(db.Integer, db.ForeignKey("customers.id"),
+                            nullable=False)
+    installment_id = db.Column(db.Integer,
+                               db.ForeignKey("installments.id"), nullable=False)
+
+    amount = db.Column(db.Float, nullable=False)
+    status = db.Column(db.String(10), default="pending")   # pending | verified
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    installment = db.relationship("Installment", backref="claims")
+    customer = db.relationship("Customer", backref="claims")
+
+
 class ReminderLog(db.Model):
     __tablename__ = "reminder_logs"
 

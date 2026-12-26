@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Two-factor check · EMI Assistant{% endblock %}
+{% block content %}
+<div class="authwrap">
+  <div class="card">
+    <div class="auth-logo">🔐</div>
+    <h2 style="margin:0 0 4px">Two-factor check</h2>
+    <p class="sub" style="margin-top:0">Enter the 6-digit code from your
+    authenticator app for <b>{{ email }}</b>.</p>
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="code">Authenticator code</label>
+      <input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}"
+             maxlength="6" autocomplete="one-time-code" autofocus
+             style="letter-spacing:.4em;font-size:20px;text-align:center"
+             placeholder="••••••">
+      <button class="btn block" type="submit">Verify &amp; sign in</button>
+    </form>
+    <hr class="divider">
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="backup_code">Lost your device? Use a backup code</label>
+      <input id="backup_code" name="backup_code" placeholder="XXXX-XXXX"
+             autocomplete="off">
+      <button class="btn secondary block" type="submit">Use backup code</button>
+    </form>
+    <p class="note" style="margin-bottom:0">
+      <a href="{{ url_for('login') }}">← Back to sign in</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "portal_base.html" %}
+{% block title %}Payments · {{ portal_business }}{% endblock %}
+{% block content %}
+<div class="row between" style="margin-bottom:14px">
+  <div>
+    <h2 style="margin:0">Payments &amp; receipts</h2>
+    <div class="sub">Every payment {{ portal_business }} recorded against your EMIs.</div>
+  </div>
+  <a class="btn secondary small" href="{{ url_for('portal.statement_pdf') }}">Statement (PDF)</a>
+</div>
+
+<div class="grid k3">
+  <div class="card"><h3>Total paid</h3>
+    <div class="big">₹{{ '{:,.0f}'.format(total_paid) }}</div></div>
+  <div class="card"><h3>Receipts</h3>
+    <div class="big">{{ receipts|length }}</div></div>
+  <div class="card"><h3>“I've paid” claims</h3>
+    <div class="big">{{ claims|length }}</div>
+    <div class="sub">alerts you sent to your lender</div></div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3 style="margin-top:0">Receipts</h3>
+  <div class="table-scroll">
+    <table>
+      <tr><th>Receipt</th><th>Date</th><th>EMI</th><th>Method</th>
+          <th class="right">Amount</th><th></th></tr>
+      {% for r in receipts %}
+      <tr>
+        <td class="mono">{{ r.number }}</td>
+        <td>{{ r.created_at.strftime('%d %b %Y') }}</td>
+        <td>#{{ r.payment.installment.seq }}</td>
+        <td>{{ {'upi_qr': 'UPI', 'manual': 'Office record', 'simulated': 'Simulated'}.get(r.payment.method, r.payment.method) }}</td>
+        <td class="right">₹{{ '{:,.0f}'.format(r.amount) }}</td>
+        <td class="right"><a class="btn secondary small"
+            href="{{ url_for('portal.receipt', rid=r.id) }}">View</a></td>
+      </tr>
+      {% else %}<tr><td colspan="6" class="sub">No payments recorded yet.</td></tr>{% endfor %}
+    </table>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3 style="margin-top:0">“I've paid” claims</h3>
+  <p class="sub" style="margin-top:0">When you tap “I've paid”, your lender checks
+  the payment and then marks the EMI paid.</p>
+  <div class="table-scroll">
+    <table>
+      <tr><th>When</th><th>EMI</th><th class="right">Amount</th><th>Status</th></tr>
+      {% for c in claims %}
+      <tr>
+        <td>{{ c.created_at.strftime('%d %b %Y, %H:%M') }}</td>
+        <td>#{{ c.installment.seq }} · due {{ c.installment.due_date.strftime('%d %b %Y') }}</td>
+        <td class="right">₹{{ '{:,.0f}'.format(c.amount) }}</td>
+        <td>
+          {% set st = claim_status(c) %}
+          {% if st == 'verified' %}<span class="pill green">verified — payment recorded</span>
+          {% else %}<span class="pill yellow">under verification</span>{% endif %}
+        </td>
+      </tr>
+      {% else %}<tr><td colspan="4" class="sub">You have not sent any claim yet.</td></tr>{% endfor %}
+    </table>
+  </div>
+</div>
+{% endblock %}

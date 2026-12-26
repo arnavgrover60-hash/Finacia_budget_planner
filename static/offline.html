@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offline · EMI Assistant</title>
+<meta name="theme-color" content="#0f172a">
+<link rel="stylesheet" href="/static/css/theme.css">
+<style>
+  :root { --bg: #f4f6fb; }
+  [data-theme="dark"] { --bg: #0a1120; }
+  body { display: grid; place-items: center; min-height: 100vh; }
+  .box { max-width: 420px; text-align: center; padding: 26px; }
+  .icon { font-size: 46px; }
+</style>
+</head>
+<body>
+  <main class="box card">
+    <div class="icon">📶</div>
+    <h1 style="margin:6px 0">You're offline</h1>
+    <p class="sub">EMI Assistant needs a connection to load customer, EMI and
+    collection data — nothing sensitive is stored on this device.</p>
+    <p class="note">Your previous work is safe on the server. Reconnect and try
+    again.</p>
+    <a class="btn" href="/">Retry</a>
+  </main>
+</body>
+</html>

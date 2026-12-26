@@ -1,0 +1,9 @@
+{
+  "name": "emi-assistant-mail",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nodemailer is required by services/nodemailer_mail.js (portal OTP delivery).",
+  "dependencies": {
+    "nodemailer": "^6.9.15"
+  }
+}
